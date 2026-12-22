@@ -29,6 +29,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm run typecheck
+      - run: npm run test:admin-approval
       - run: npm run docs:api:check
       - run: npm audit --omit=dev --audit-level=moderate
       - name: Client cryptography runs with code generation disallowed
