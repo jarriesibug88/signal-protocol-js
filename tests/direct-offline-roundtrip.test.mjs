@@ -10,6 +10,7 @@ class InMemoryRelay {
     this.prekeys = new Map();
     this.subscribers = new Map();
     this.mailboxes = new Map();
+    this.sentEnvelopes = [];
     this.relayConnectionState = 'stopped';
     this.connectionListeners = new Set();
   }
@@ -166,6 +167,7 @@ class InMemoryRelay {
   async send(envelope) {
     const messageId = envelope.id || `mem-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const stored = { ...envelope, id: messageId, serverTimestamp: Date.now() };
+    this.sentEnvelopes.push(stored);
     const key = this.key(envelope.targetUserId, envelope.targetDeviceId);
     const mailbox = this.mailboxes.get(key) || [];
     mailbox.push(stored);
@@ -268,13 +270,15 @@ test('direct encrypted receive and offline mailbox delivery round-trip', async (
     adapters: { storage: inMemoryStore(), relay },
   });
   bob.registerHook('onMessageDecrypted', async (event) => {
-    if (event.content === 'hello over encrypted relay') onlineMessage.resolve(event);
+    onlineMessage.resolve(event);
   });
 
   await alice.syncToServer();
   await bob.syncToServer();
   await bob.startRelaySubscription();
+  assert.ok(relay.subscribers.has(relay.key('bob', bobDeviceId)));
   await alice.send('bob', 'hello over encrypted relay');
+  assert.equal(relay.sentEnvelopes.length, 1);
   const first = await waitFor(onlineMessage.promise);
   assert.equal(first.content, 'hello over encrypted relay');
   assert.equal(first.senderId, 'alice');
