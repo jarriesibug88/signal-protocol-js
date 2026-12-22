@@ -73,6 +73,72 @@ User ID for this client instance
 
 ## Methods
 
+### approveRequestingMember()
+
+> **approveRequestingMember**(`groupId`, `editorAci`, `targetAci`): `Promise`<`void`>
+
+Approve a member waiting for administrator approval to join a group.
+
+#### Parameters
+
+##### groupId
+
+`GroupId`
+
+Managed group identifier
+
+##### editorAci
+
+`Uint8Array`
+
+16-byte ACI of the acting group administrator
+
+##### targetAci
+
+`Uint8Array`
+
+16-byte ACI of the requesting member
+
+#### Returns
+
+`Promise`<`void`>
+
+***
+
+
+### rejectRequestingMember()
+
+> **rejectRequestingMember**(`groupId`, `editorAci`, `targetAci`): `Promise`<`void`>
+
+Reject a member waiting for administrator approval to join a group.
+This public operation is administrator-only.
+
+#### Parameters
+
+##### groupId
+
+`GroupId`
+
+Managed group identifier
+
+##### editorAci
+
+`Uint8Array`
+
+16-byte ACI of the acting group administrator
+
+##### targetAci
+
+`Uint8Array`
+
+16-byte ACI of the requesting member
+
+#### Returns
+
+`Promise`<`void`>
+
+***
+
 ### completeReceive()
 
 > **completeReceive**(`messageId`): `Promise`\<`void`\>
