@@ -266,15 +266,14 @@ test('direct encrypted receive and offline mailbox delivery round-trip', async (
   const bob = await createSignalProtocolClient({
     identity: { userId: 'bob', deviceId: bobDeviceId },
     adapters: { storage: inMemoryStore(), relay },
-    hooks: {
-      onMessageDecrypted: async (event) => {
-        if (event.content === 'hello over encrypted relay') onlineMessage.resolve(event);
-      },
-    },
+  });
+  bob.registerHook('onMessageDecrypted', async (event) => {
+    if (event.content === 'hello over encrypted relay') onlineMessage.resolve(event);
   });
 
   await alice.syncToServer();
   await bob.syncToServer();
+  await bob.startRelaySubscription();
   await alice.send('bob', 'hello over encrypted relay');
   const first = await waitFor(onlineMessage.promise);
   assert.equal(first.content, 'hello over encrypted relay');
@@ -291,7 +290,7 @@ test('direct encrypted receive and offline mailbox delivery round-trip', async (
     1
   );
 
-  bob.startRelaySubscription();
+  await bob.startRelaySubscription();
   const second = await waitFor(offlineMessage.promise);
   assert.equal(second.content, 'delivered after reconnect');
 
