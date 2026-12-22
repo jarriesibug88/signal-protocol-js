@@ -353,7 +353,8 @@
     "docs:api:check": "npm run docs:api && git diff --exit-code -- docs/api && test -z \"$(git ls-files --others --exclude-standard docs/api)\"",
     "prepare": "npm run build",
     "prepublishOnly": "npm run build",
-    "test:admin-approval": "npm run build:dist && npm run build:fix-esm && node --test tests/admin-request-approval.test.mjs"
+    "test:admin-approval": "npm run build:dist && npm run build:fix-esm && node --test tests/admin-request-approval.test.mjs",
+    "test:sender-key-fanout": "npm run build:dist && npm run build:fix-esm && node --test tests/group-sender-key-fanout.test.mjs"
   },
   "peerDependencies": {
     "@op-engineering/op-sqlite": ">=18.2.5",
