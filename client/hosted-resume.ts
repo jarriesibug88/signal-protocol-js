@@ -113,7 +113,7 @@ export async function resumeHostedSignalProtocolClient(
       adapters,
       clientOptions,
       hosted.sealedSenderAccessMode,
-      resumed.remoteObjectStore,
+      adapters.remoteObjectStore ?? resumed.remoteObjectStore,
       resumed.transport,
       hosted.profileKeys,
       async (userId, config) => {
