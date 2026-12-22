@@ -876,6 +876,21 @@ export interface SignalProtocolClient {
   // ============================================================================
   // ============================================================================
   // GROUP ADMINISTRATION (Join-request moderation)
+
+  /** Return the local account ACI from the configured managed-group identity. */
+  getGroupLocalAci(): Promise<Uint8Array>;
+
+  /** Return a minimal verified snapshot for administrator join-request UI. */
+  getGroupApprovalSnapshot(groupId: GroupId): Promise<{
+    revision: number;
+    actingAdminAciHex: string;
+    isAdministrator: boolean;
+    requestingMembers: Array<{
+      aciHex: string;
+      timestamp: number;
+      quarantined: boolean;
+    }>;
+  }>;
   // ============================================================================
 
   /**
