@@ -846,6 +846,11 @@ export class GroupManager {
    * @param groupId - Group identifier
    * @returns Decrypted group state
    */
+  /** Return this device's configured ACI for verified group UI projections. */
+  getLocalAci(): Uint8Array {
+    return new Uint8Array(this.aci.uuid);
+  }
+
   async getGroupState(groupId: GroupId): Promise<DecryptedGroup> {
     const rawId = extractGroupId(groupId);
 
