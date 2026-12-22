@@ -150,8 +150,9 @@ class InMemoryRelay {
       identity: identity.identity,
       ecSignedPreKey: keys.ecSignedPreKey,
       ecOneTimePreKey,
-      kemOneTimePreKey,
-      kemLastResortPreKey: keys.kemLastResortPreKey,
+      ...(kemOneTimePreKey
+        ? { kemOneTimePreKey }
+        : { kemLastResortPreKey: keys.kemLastResortPreKey }),
     };
   }
 
