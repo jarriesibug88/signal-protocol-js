@@ -5205,6 +5205,28 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
     return GroupOps.addGroupMember(this.ctx, await this.groups, groupId, editorAci, member);
   }
 
+  /** Approve a member's administrator-approval join request. */
+  async approveRequestingMember(
+    groupId: GroupId,
+    editorAci: Uint8Array,
+    targetAci: Uint8Array
+  ): Promise<void> {
+    return GroupOps.approveRequestingMember(
+      this.ctx, await this.groups, groupId, editorAci, targetAci
+    );
+  }
+
+  /** Reject a member's administrator-approval join request. */
+  async rejectRequestingMember(
+    groupId: GroupId,
+    editorAci: Uint8Array,
+    targetAci: Uint8Array
+  ): Promise<void> {
+    return GroupOps.rejectRequestingMember(
+      this.ctx, await this.groups, groupId, editorAci, targetAci
+    );
+  }
+
   /** Accept this client's pending profile-key invitation. */
   async acceptGroupMemberInvitation(groupId: GroupId): Promise<void> {
     await GroupOps.acceptGroupMemberInvitation(this.ctx, await this.groups, groupId);
