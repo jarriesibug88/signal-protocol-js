@@ -867,7 +867,7 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
               }
               const accepted = await manager.getGroupState(groupId);
               const acis = accepted.members.map((member) => new Uint8Array(member.aciBytes));
-              const resolved = await resolveUserIds(acis);
+              const resolved = await resolveUserIds(String(groupId), acis);
               const recipients = resolveVerifiedGroupMemberUserIds(
                 acis,
                 resolved,
