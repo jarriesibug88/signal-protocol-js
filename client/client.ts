@@ -5007,10 +5007,11 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
         data: { groupId: rawGroupId, succeeded, failed, total: recipients.length },
       });
 
-      // If all failed, throw an error
-      if (failed === recipients.length) {
+      // Any failed recipient makes distribution incomplete. The caller
+      // must retain its security barrier and retry the full verified set.
+      if (failed > 0) {
         throw new EncryptionError(
-          `Failed to distribute sender key to any group members`,
+          `Sender-key distribution incomplete: ${failed} of ${recipients.length} recipients failed`,
           EncryptionErrorCode.ENCRYPTION_FAILED
         );
       }
