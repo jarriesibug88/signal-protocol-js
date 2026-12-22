@@ -145,6 +145,10 @@ import {
 import { GroupFetcher } from './group-fetcher';
 import { GroupKeySync, deleteGroupKeySyncWithRecord } from './group-key-sync';
 import { bytesToHex } from '../encoding/hex';
+import {
+  distributeToEveryVerifiedMember,
+  resolveVerifiedGroupMemberUserIds,
+} from './group-sender-key-fanout';
 import { envelopeCiphertextBytes, receiveRefusal, reportReceiveRefusal } from './delivery-error';
 import { profileKeyExchange } from './profile-key-exchange';
 import {
@@ -854,8 +858,7 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
               );
 
               // Resolve every recipient from the accepted, SDK-verified state.
-              // A missing or ambiguous app-account mapping must keep the C7
-              // barrier in place; never distribute to a client-supplied list.
+              // Missing/ambiguous mappings retain the durable C7 send barrier.
               const resolveUserIds = this.config.groups?.resolveUserIdsByAciBytes;
               if (!resolveUserIds) {
                 throw new Error(
@@ -865,51 +868,19 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
               const accepted = await manager.getGroupState(groupId);
               const acis = accepted.members.map((member) => new Uint8Array(member.aciBytes));
               const resolved = await resolveUserIds(acis);
-              const expected = new Set(acis.map((aci) => bytesToHex(aci).toLowerCase()));
-              if (resolved.size !== expected.size) {
-                throw new Error(
-                  'GROUP_SENDER_KEY_DISTRIBUTION_BLOCKED: ACI resolver returned an incomplete or ambiguous mapping'
-                );
-              }
-              const recipients: string[] = [];
-              const seenUsers = new Set<string>();
-              for (const aciHex of expected) {
-                const userId = resolved.get(aciHex);
-                if (!userId || userId.trim() !== userId || userId.length > 128) {
-                  throw new Error(
-                    'GROUP_SENDER_KEY_DISTRIBUTION_BLOCKED: A verified group member has no valid account mapping'
-                  );
-                }
-                if (seenUsers.has(userId)) {
-                  throw new Error(
-                    'GROUP_SENDER_KEY_DISTRIBUTION_BLOCKED: Multiple ACIs resolve to the same account'
-                  );
-                }
-                seenUsers.add(userId);
-                if (userId !== this.userId) recipients.push(userId);
-              }
-              if (!seenUsers.has(this.userId)) {
-                throw new Error(
-                  'GROUP_SENDER_KEY_DISTRIBUTION_BLOCKED: The local account is absent from verified group state'
-                );
-              }
-
-              const results = await Promise.allSettled(
-                recipients.map((userId) =>
-                  this.sendSenderKeyDistribution(
-                    rawGroupId,
-                    userId,
-                    rotated.distributionMessage,
-                    this.ctx
-                  )
+              const recipients = resolveVerifiedGroupMemberUserIds(
+                acis,
+                resolved,
+                this.userId
+              );
+              await distributeToEveryVerifiedMember(recipients, (userId) =>
+                this.sendSenderKeyDistribution(
+                  rawGroupId,
+                  userId,
+                  rotated.distributionMessage,
+                  this.ctx
                 )
               );
-              const failed = results.filter((result) => result.status === 'rejected').length;
-              if (failed > 0) {
-                throw new Error(
-                  `GROUP_SENDER_KEY_DISTRIBUTION_INCOMPLETE: ${failed} of ${recipients.length} verified recipients did not receive the rotated key`
-                );
-              }
             });
           },
           onEndorsementsInvalidated: endorsementManager
