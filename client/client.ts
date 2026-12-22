@@ -845,14 +845,72 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
           profileKeyCredentialPublicKey: trustRoot.profileKeyCredentialPublicKey,
           profileKey: groupConfig.profileKey,
           onSenderKeyRotation: async (groupId) => {
-            await this.groupSenderKeys.run(groupId, (rawGroupId) =>
-              GroupOps.rotateGroupSenderKey(
+            await this.groupSenderKeys.run(groupId, async (rawGroupId) => {
+              const rotated = await GroupOps.rotateGroupSenderKey(
                 this.ctx,
                 this.senderKeyManager,
                 rawGroupId,
                 this.config.onGroupSenderKeyRotated
-              )
-            );
+              );
+
+              // Resolve every recipient from the accepted, SDK-verified state.
+              // A missing or ambiguous app-account mapping must keep the C7
+              // barrier in place; never distribute to a client-supplied list.
+              const resolveUserIds = this.config.groups?.resolveUserIdsByAciBytes;
+              if (!resolveUserIds) {
+                throw new Error(
+                  'GROUP_SENDER_KEY_DISTRIBUTION_BLOCKED: Verified ACI-to-account resolver is not configured'
+                );
+              }
+              const accepted = await manager.getGroupState(groupId);
+              const acis = accepted.members.map((member) => new Uint8Array(member.aciBytes));
+              const resolved = await resolveUserIds(acis);
+              const expected = new Set(acis.map((aci) => bytesToHex(aci).toLowerCase()));
+              if (resolved.size !== expected.size) {
+                throw new Error(
+                  'GROUP_SENDER_KEY_DISTRIBUTION_BLOCKED: ACI resolver returned an incomplete or ambiguous mapping'
+                );
+              }
+              const recipients: string[] = [];
+              const seenUsers = new Set<string>();
+              for (const aciHex of expected) {
+                const userId = resolved.get(aciHex);
+                if (!userId || userId.trim() !== userId || userId.length > 128) {
+                  throw new Error(
+                    'GROUP_SENDER_KEY_DISTRIBUTION_BLOCKED: A verified group member has no valid account mapping'
+                  );
+                }
+                if (seenUsers.has(userId)) {
+                  throw new Error(
+                    'GROUP_SENDER_KEY_DISTRIBUTION_BLOCKED: Multiple ACIs resolve to the same account'
+                  );
+                }
+                seenUsers.add(userId);
+                if (userId !== this.userId) recipients.push(userId);
+              }
+              if (!seenUsers.has(this.userId)) {
+                throw new Error(
+                  'GROUP_SENDER_KEY_DISTRIBUTION_BLOCKED: The local account is absent from verified group state'
+                );
+              }
+
+              const results = await Promise.allSettled(
+                recipients.map((userId) =>
+                  this.sendSenderKeyDistribution(
+                    rawGroupId,
+                    userId,
+                    rotated.distributionMessage,
+                    this.ctx
+                  )
+                )
+              );
+              const failed = results.filter((result) => result.status === 'rejected').length;
+              if (failed > 0) {
+                throw new Error(
+                  `GROUP_SENDER_KEY_DISTRIBUTION_INCOMPLETE: ${failed} of ${recipients.length} verified recipients did not receive the rotated key`
+                );
+              }
+            });
           },
           onEndorsementsInvalidated: endorsementManager
             ? async (groupId) => {
