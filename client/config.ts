@@ -934,6 +934,7 @@ export interface SignalProtocolClientConfig {
      * or malformed mappings before sender-key distribution.
      */
     resolveUserIdsByAciBytes?: (
+      groupId: string,
       aciBytes: readonly Uint8Array[]
     ) => Promise<Map<string, string>>;
     /**
