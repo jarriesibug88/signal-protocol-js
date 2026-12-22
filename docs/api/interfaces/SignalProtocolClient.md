@@ -106,39 +106,6 @@ Managed group identifier
 ***
 
 
-### rejectRequestingMember()
-
-> **rejectRequestingMember**(`groupId`, `editorAci`, `targetAci`): `Promise`<`void`>
-
-Reject a member waiting for administrator approval to join a group.
-This public operation is administrator-only.
-
-#### Parameters
-
-##### groupId
-
-`GroupId`
-
-Managed group identifier
-
-##### editorAci
-
-`Uint8Array`
-
-16-byte ACI of the acting group administrator
-
-##### targetAci
-
-`Uint8Array`
-
-16-byte ACI of the requesting member
-
-#### Returns
-
-`Promise`<`void`>
-
-***
-
 ### completeReceive()
 
 > **completeReceive**(`messageId`): `Promise`\<`void`\>
@@ -1042,6 +1009,39 @@ signal.registerHook('onMessageDecrypted', async (envelope) => {
   await contentManager.storeMessage(envelope);
 });
 ```
+
+***
+
+### rejectRequestingMember()
+
+> **rejectRequestingMember**(`groupId`, `editorAci`, `targetAci`): `Promise`<`void`>
+
+Reject a member waiting for administrator approval to join a group.
+This public operation is administrator-only.
+
+#### Parameters
+
+##### groupId
+
+`GroupId`
+
+Managed group identifier
+
+##### editorAci
+
+`Uint8Array`
+
+16-byte ACI of the acting group administrator
+
+##### targetAci
+
+`Uint8Array`
+
+16-byte ACI of the requesting member
+
+#### Returns
+
+`Promise`<`void`>
 
 ***
 
