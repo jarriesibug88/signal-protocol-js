@@ -846,6 +846,11 @@ export class GroupManager {
    * @param groupId - Group identifier
    * @returns Decrypted group state
    */
+  /** Return this device's configured ACI for verified group UI projections. */
+  getLocalAci(): Uint8Array {
+    return new Uint8Array(this.aci.uuid);
+  }
+
   async getGroupState(groupId: GroupId): Promise<DecryptedGroup> {
     const rawId = extractGroupId(groupId);
 
@@ -1415,6 +1420,92 @@ export class GroupManager {
         role: invitedMember.role ?? MemberRole.DEFAULT,
       },
     ];
+    await this.submitChange(rawId, state, change);
+  }
+
+  /**
+   * Approve a member waiting in the administrator-approval request list.
+   * The existing submitChange path validates authorization, encrypts the
+   * action, submits it, verifies the accepted change, and updates local state.
+   */
+  async approveRequestingMember(
+    groupId: GroupId,
+    editorAci: Uint8Array,
+    targetAci: Uint8Array
+  ): Promise<void> {
+    const rawId = extractGroupId(groupId);
+    const state = await this.getGroupState(groupId);
+    const editorServiceIdBytes = aciToServiceIdBytes(editorAci);
+    if (
+      !canPerformAction(
+        state,
+        editorServiceIdBytes,
+        GroupAction.PROMOTE_MEMBER_PENDING_ADMIN_APPROVAL,
+        { targetAciBytes: targetAci }
+      )
+    ) {
+      throw new Error('UNAUTHORIZED: Only group administrators can approve join requests');
+    }
+    if (targetAci.length !== 16) {
+      throw new Error('INVALID_ACI: Requesting member ACI must be 16 bytes');
+    }
+    const requester = state.requestingMembers.find((member) =>
+      bytesEqual(member.aciBytes, targetAci)
+    );
+    if (!requester) {
+      throw new Error('REQUEST_NOT_FOUND: No matching group join request');
+    }
+    if (requester.quarantined === true || requester.aciBytes.length !== 16) {
+      throw new Error('REQUEST_UNAVAILABLE: Quarantined join requests cannot be approved');
+    }
+    if (isMember(state, targetAci)) {
+      throw new Error('ALREADY_MEMBER: Requesting user is already a group member');
+    }
+
+    const change = emptyGroupChange(editorServiceIdBytes, state.revision + 1);
+    change.promoteRequestingMembers = [
+      { aciBytes: new Uint8Array(targetAci), role: MemberRole.DEFAULT },
+    ];
+    await this.submitChange(rawId, state, change);
+  }
+
+  /**
+   * Reject a member waiting in the administrator-approval request list.
+   */
+  async rejectRequestingMember(
+    groupId: GroupId,
+    editorAci: Uint8Array,
+    targetAci: Uint8Array
+  ): Promise<void> {
+    const rawId = extractGroupId(groupId);
+    const state = await this.getGroupState(groupId);
+    const editorServiceIdBytes = aciToServiceIdBytes(editorAci);
+    // DELETE_MEMBER_PENDING_ADMIN_APPROVAL also permits a requester to
+    // withdraw their own request. This public operation is admin-only.
+    if (
+      !canPerformAction(
+        state,
+        editorServiceIdBytes,
+        GroupAction.PROMOTE_MEMBER_PENDING_ADMIN_APPROVAL
+      )
+    ) {
+      throw new Error('UNAUTHORIZED: Only group administrators can reject join requests');
+    }
+    if (targetAci.length !== 16) {
+      throw new Error('INVALID_ACI: Requesting member ACI must be 16 bytes');
+    }
+    const requester = state.requestingMembers.find((member) =>
+      bytesEqual(member.aciBytes, targetAci)
+    );
+    if (!requester) {
+      throw new Error('REQUEST_NOT_FOUND: No matching group join request');
+    }
+    if (requester.quarantined === true || requester.aciBytes.length !== 16) {
+      throw new Error('REQUEST_UNAVAILABLE: Quarantined join requests cannot be rejected');
+    }
+
+    const change = emptyGroupChange(editorServiceIdBytes, state.revision + 1);
+    change.deleteRequestingMembers = [new Uint8Array(targetAci)];
     await this.submitChange(rawId, state, change);
   }
 

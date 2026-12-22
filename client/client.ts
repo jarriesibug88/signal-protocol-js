@@ -145,6 +145,10 @@ import {
 import { GroupFetcher } from './group-fetcher';
 import { GroupKeySync, deleteGroupKeySyncWithRecord } from './group-key-sync';
 import { bytesToHex } from '../encoding/hex';
+import {
+  distributeToEveryVerifiedMember,
+  resolveVerifiedGroupMemberUserIds,
+} from './group-sender-key-fanout';
 import { envelopeCiphertextBytes, receiveRefusal, reportReceiveRefusal } from './delivery-error';
 import { profileKeyExchange } from './profile-key-exchange';
 import {
@@ -845,14 +849,39 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
           profileKeyCredentialPublicKey: trustRoot.profileKeyCredentialPublicKey,
           profileKey: groupConfig.profileKey,
           onSenderKeyRotation: async (groupId) => {
-            await this.groupSenderKeys.run(groupId, (rawGroupId) =>
-              GroupOps.rotateGroupSenderKey(
+            await this.groupSenderKeys.run(groupId, async (rawGroupId) => {
+              const rotated = await GroupOps.rotateGroupSenderKey(
                 this.ctx,
                 this.senderKeyManager,
                 rawGroupId,
                 this.config.onGroupSenderKeyRotated
-              )
-            );
+              );
+
+              // Resolve every recipient from the accepted, SDK-verified state.
+              // Missing/ambiguous mappings retain the durable C7 send barrier.
+              const resolveUserIds = this.config.groups?.resolveUserIdsByAciBytes;
+              if (!resolveUserIds) {
+                throw new Error(
+                  'GROUP_SENDER_KEY_DISTRIBUTION_BLOCKED: Verified ACI-to-account resolver is not configured'
+                );
+              }
+              const accepted = await manager.getGroupState(groupId);
+              const acis = accepted.members.map((member) => new Uint8Array(member.aciBytes));
+              const resolved = await resolveUserIds(String(groupId), acis);
+              const recipients = resolveVerifiedGroupMemberUserIds(
+                acis,
+                resolved,
+                this.userId
+              );
+              await distributeToEveryVerifiedMember(recipients, (userId) =>
+                this.sendSenderKeyDistribution(
+                  rawGroupId,
+                  userId,
+                  rotated.distributionMessage,
+                  this.ctx
+                )
+              );
+            });
           },
           onEndorsementsInvalidated: endorsementManager
             ? async (groupId) => {
@@ -4949,10 +4978,11 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
         data: { groupId: rawGroupId, succeeded, failed, total: recipients.length },
       });
 
-      // If all failed, throw an error
-      if (failed === recipients.length) {
+      // Any failed recipient makes distribution incomplete. The caller
+      // must retain its security barrier and retry the full verified set.
+      if (failed > 0) {
         throw new EncryptionError(
-          `Failed to distribute sender key to any group members`,
+          `Sender-key distribution incomplete: ${failed} of ${recipients.length} recipients failed`,
           EncryptionErrorCode.ENCRYPTION_FAILED
         );
       }
@@ -5162,6 +5192,43 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
     return GroupOps.getGroupState(this.ctx, await this.groups, groupId);
   }
 
+  /** Return this hosted account's protocol ACI from the configured group identity. */
+  async getGroupLocalAci(): Promise<Uint8Array> {
+    const manager = await this.groups;
+    return new Uint8Array(manager.getLocalAci());
+  }
+
+  /**
+   * Return a minimal projection of the latest verified managed-group state
+   * for administrator join-request UI. No profile keys or encrypted secrets
+   * are exposed.
+   */
+  async getGroupApprovalSnapshot(groupId: import('../internal/groups/group-id').GroupId): Promise<{
+    revision: number;
+    actingAdminAciHex: string;
+    isAdministrator: boolean;
+    requestingMembers: Array<{ aciHex: string; timestamp: number; quarantined: boolean }>;
+  }> {
+    const manager = await this.groups;
+    const state = await manager.getGroupState(groupId);
+    const actingAdminAci = manager.getLocalAci();
+    const actingAdminAciHex = bytesToHex(actingAdminAci);
+    const ownMember = state.members.find((member) =>
+      constantTimeEqual(member.aciBytes, actingAdminAci)
+    );
+
+    return {
+      revision: state.revision,
+      actingAdminAciHex,
+      isAdministrator: ownMember?.role === 2,
+      requestingMembers: state.requestingMembers.map((member) => ({
+        aciHex: member.aciBytes.length === 16 ? bytesToHex(member.aciBytes) : '',
+        timestamp: member.timestamp,
+        quarantined: member.quarantined === true || member.aciBytes.length !== 16,
+      })),
+    };
+  }
+
   /**
    * Get the init status of a group on this device.
    *
@@ -5203,6 +5270,28 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
     member: GroupMemberInput
   ): Promise<void> {
     return GroupOps.addGroupMember(this.ctx, await this.groups, groupId, editorAci, member);
+  }
+
+  /** Approve a member's administrator-approval join request. */
+  async approveRequestingMember(
+    groupId: GroupId,
+    editorAci: Uint8Array,
+    targetAci: Uint8Array
+  ): Promise<void> {
+    return GroupOps.approveRequestingMember(
+      this.ctx, await this.groups, groupId, editorAci, targetAci
+    );
+  }
+
+  /** Reject a member's administrator-approval join request. */
+  async rejectRequestingMember(
+    groupId: GroupId,
+    editorAci: Uint8Array,
+    targetAci: Uint8Array
+  ): Promise<void> {
+    return GroupOps.rejectRequestingMember(
+      this.ctx, await this.groups, groupId, editorAci, targetAci
+    );
   }
 
   /** Accept this client's pending profile-key invitation. */

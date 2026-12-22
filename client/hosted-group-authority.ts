@@ -20,6 +20,7 @@ type GroupOptions = NonNullable<
 >;
 export type HostedGroupOptions = Pick<GroupOptions, 'profileKey' | 'store'> & {
   readonly endorsementCache?: EndorsementCacheStore;
+  readonly resolveUserIdsByAciBytes?: GroupOptions['resolveUserIdsByAciBytes'];
 };
 
 async function fetchAuthority(connection: HostedSignalProtocolRelayConnection) {
@@ -128,7 +129,7 @@ export async function resolveHostedGroupOptions(
 ): Promise<GroupOptions> {
   if (
     Object.keys(options).some(
-      (key) => !['profileKey', 'store', 'endorsementCache'].includes(key)
+      (key) => !['profileKey', 'store', 'endorsementCache', 'resolveUserIdsByAciBytes'].includes(key)
     )
   )
     throw new Error(
@@ -176,5 +177,8 @@ export async function resolveHostedGroupOptions(
     resolveAuthority,
     profileKey: options.profileKey,
     ...(options.store === undefined ? {} : { store: options.store }),
+    ...(options.resolveUserIdsByAciBytes === undefined
+      ? {}
+      : { resolveUserIdsByAciBytes: options.resolveUserIdsByAciBytes }),
   };
 }

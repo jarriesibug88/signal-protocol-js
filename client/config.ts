@@ -928,6 +928,16 @@ export interface SignalProtocolClientConfig {
     /** Resolve member ACIs without importing app content models into the client. */
     resolveAciBytesByUserIds?: (userIds: string[]) => Promise<Map<string, Uint8Array>>;
     /**
+     * Reverse-resolve the exact ACIs from an SDK-verified group snapshot to
+     * authenticated application account IDs. The returned Map must be keyed
+     * by lowercase 32-character ACI hex. The SDK rejects missing, duplicate,
+     * or malformed mappings before sender-key distribution.
+     */
+    resolveUserIdsByAciBytes?: (
+      groupId: string,
+      aciBytes: readonly Uint8Array[]
+    ) => Promise<Map<string, string>>;
+    /**
      * Report whether the user blocked a group. The client drops content of a
      * blocked group before it fetches the group, and sends no report. The
      * background fetch timer also skips a blocked group, and a hook that

@@ -537,6 +537,38 @@ export async function addGroupMember(
   );
 }
 
+/** Approve a member's administrator-approval join request. */
+export async function approveRequestingMember(
+  ctx: SignalProtocolClientContext,
+  manager: GroupManager,
+  groupId: GroupId,
+  editorAci: Uint8Array,
+  targetAci: Uint8Array
+): Promise<void> {
+  return wrapGroupOp(
+    `Approved group join request for ${groupId}`,
+    ctx.logger,
+    () => manager.approveRequestingMember(groupId, editorAci, targetAci),
+    { groupId }
+  );
+}
+
+/** Reject a member's administrator-approval join request. */
+export async function rejectRequestingMember(
+  ctx: SignalProtocolClientContext,
+  manager: GroupManager,
+  groupId: GroupId,
+  editorAci: Uint8Array,
+  targetAci: Uint8Array
+): Promise<void> {
+  return wrapGroupOp(
+    `Rejected group join request for ${groupId}`,
+    ctx.logger,
+    () => manager.rejectRequestingMember(groupId, editorAci, targetAci),
+    { groupId }
+  );
+}
+
 /** Accept this client's pending profile-key invitation. */
 export async function acceptGroupMemberInvitation(
   ctx: SignalProtocolClientContext,

@@ -2,7 +2,7 @@ name: Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/admin-request-approval-15.1.0]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -29,6 +29,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm run typecheck
+      - run: npm run test:admin-approval
+      - run: npm run test:sender-key-fanout
       - run: npm run docs:api:check
       - run: npm audit --omit=dev --audit-level=moderate
       - name: Client cryptography runs with code generation disallowed
