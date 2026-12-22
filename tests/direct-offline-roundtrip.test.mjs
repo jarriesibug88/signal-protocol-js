@@ -207,8 +207,17 @@ class InMemoryRelay {
     console.log('[test-relay] subscribe', key);
     this.setConnectionState('connected');
     const mailbox = this.mailboxes.get(key) || [];
+    console.log('[test-relay] replay mailbox', key, mailbox.length);
     void (async () => {
-      for (const envelope of [...mailbox]) await onEnvelope(envelope);
+      for (const envelope of [...mailbox]) {
+        try {
+          await onEnvelope(envelope);
+          console.log('[test-relay] replay handler settled', key);
+        } catch (error) {
+          console.error('[test-relay] replay handler failed', key, error?.message || error);
+          throw error;
+        }
+      }
     })();
     return () => {
       if (this.subscribers.get(key) === onEnvelope) this.subscribers.delete(key);
@@ -300,7 +309,7 @@ test('direct encrypted receive and offline mailbox delivery round-trip', async (
   await bob.stopRelaySubscription();
   const offlineMessage = deferred();
   bob.registerHook('onMessageDecrypted', async (event) => {
-    if (event.plaintext === 'delivered after reconnect') offlineMessage.resolve(event);
+    if (event.content === 'delivered after reconnect') offlineMessage.resolve(event);
   });
   await alice.send('bob', 'delivered after reconnect');
   assert.equal(
