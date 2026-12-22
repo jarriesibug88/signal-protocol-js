@@ -222,10 +222,17 @@ function deferred() {
 }
 
 async function waitFor(promise) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for decrypted message')), 10000)),
-  ]);
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Timed out waiting for decrypted message')), 10000);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 test('direct encrypted receive and offline mailbox delivery round-trip', async () => {
@@ -251,7 +258,7 @@ test('direct encrypted receive and offline mailbox delivery round-trip', async (
     adapters: { storage: inMemoryStore(), relay },
     hooks: {
       onMessageDecrypted: async (event) => {
-        if (event.plaintext === 'hello over encrypted relay') onlineMessage.resolve(event);
+        if (event.content === 'hello over encrypted relay') onlineMessage.resolve(event);
       },
     },
   });
@@ -260,7 +267,7 @@ test('direct encrypted receive and offline mailbox delivery round-trip', async (
   await bob.syncToServer();
   await alice.send('bob', 'hello over encrypted relay');
   const first = await waitFor(onlineMessage.promise);
-  assert.equal(first.plaintext, 'hello over encrypted relay');
+  assert.equal(first.content, 'hello over encrypted relay');
   assert.equal(first.senderId, 'alice');
 
   await bob.stopRelaySubscription();
@@ -276,7 +283,7 @@ test('direct encrypted receive and offline mailbox delivery round-trip', async (
 
   bob.startRelaySubscription();
   const second = await waitFor(offlineMessage.promise);
-  assert.equal(second.plaintext, 'delivered after reconnect');
+  assert.equal(second.content, 'delivered after reconnect');
 
   await bob.stopRelaySubscription();
   await alice.stopRelaySubscription();
