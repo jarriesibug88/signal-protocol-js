@@ -5163,6 +5163,37 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
   }
 
   /**
+   * Return a minimal projection of the latest verified managed-group state
+   * for administrator join-request UI. No profile keys or encrypted secrets
+   * are exposed.
+   */
+  async getGroupApprovalSnapshot(groupId: import('../internal/groups/group-id').GroupId): Promise<{
+    revision: number;
+    actingAdminAciHex: string;
+    isAdministrator: boolean;
+    requestingMembers: Array<{ aciHex: string; timestamp: number; quarantined: boolean }>;
+  }> {
+    const manager = await this.groups;
+    const state = await manager.getGroupState(groupId);
+    const actingAdminAci = manager.getLocalAci();
+    const actingAdminAciHex = bytesToHex(actingAdminAci);
+    const ownMember = state.members.find((member) =>
+      constantTimeEqual(member.aciBytes, actingAdminAci)
+    );
+
+    return {
+      revision: state.revision,
+      actingAdminAciHex,
+      isAdministrator: ownMember?.role === 2,
+      requestingMembers: state.requestingMembers.map((member) => ({
+        aciHex: member.aciBytes.length === 16 ? bytesToHex(member.aciBytes) : '',
+        timestamp: member.timestamp,
+        quarantined: member.quarantined === true || member.aciBytes.length !== 16,
+      })),
+    };
+  }
+
+  /**
    * Get the init status of a group on this device.
    *
    * @returns The status, or null when this device has no record of the group
