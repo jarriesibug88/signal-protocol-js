@@ -5162,6 +5162,12 @@ export class DefaultSignalProtocolClient implements SignalProtocolClient {
     return GroupOps.getGroupState(this.ctx, await this.groups, groupId);
   }
 
+  /** Return this hosted account's protocol ACI from the configured group identity. */
+  async getGroupLocalAci(): Promise<Uint8Array> {
+    const manager = await this.groups;
+    return new Uint8Array(manager.getLocalAci());
+  }
+
   /**
    * Return a minimal projection of the latest verified managed-group state
    * for administrator join-request UI. No profile keys or encrypted secrets
