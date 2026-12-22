@@ -181,9 +181,12 @@ class InMemoryRelay {
     this.mailboxes.set(key, mailbox);
 
     const subscriber = this.subscribers.get(key);
-    if (!subscriber) throw new Error(`No in-memory relay subscriber for ${key}`);
-    await subscriber(stored);
-    console.log('[test-relay] envelope handler settled', key);
+    if (subscriber) {
+      await subscriber(stored);
+      console.log('[test-relay] envelope handler settled', key);
+    } else {
+      console.log('[test-relay] queued offline envelope', key);
+    }
 
     return {
       messageId,
@@ -308,6 +311,7 @@ test('direct encrypted receive and offline mailbox delivery round-trip', async (
   await bob.startRelaySubscription();
   const second = await waitFor(offlineMessage.promise);
   assert.equal(second.content, 'delivered after reconnect');
+  assert.equal((relay.mailboxes.get(relay.key('bob', bobDeviceId)) || []).length, 0);
 
   await bob.stopRelaySubscription();
   await alice.stopRelaySubscription();
