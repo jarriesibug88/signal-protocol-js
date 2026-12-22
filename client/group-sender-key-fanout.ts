@@ -33,7 +33,7 @@ export function resolveVerifiedGroupMemberUserIds(
       userId.length === 0 ||
       userId.trim() !== userId ||
       userId.length > 128 ||
-      /[\\u0000-\\u001f\\u007f]/.test(userId)
+      /[\u0000-\u001f\u007f]/.test(userId)
     ) {
       throw new Error('GROUP_SENDER_KEY_DISTRIBUTION_BLOCKED: A verified group member has no valid account mapping');
     }
