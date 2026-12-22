@@ -25,6 +25,7 @@ import type { ContentHint } from './messages';
 import type { ContentRecoveryStatus } from './protocol-config';
 import type { SignalProtocolRelayConnectionState, Unsubscribe } from '../remote/signal-relay/types';
 import type { ReceivedMessageKey } from '../local/store/reliability';
+import type { GroupId } from '../internal/groups/group-id';
 
 // Re-export IdentityType for consumers
 export {};
@@ -873,6 +874,39 @@ export interface SignalProtocolClient {
   getSessionHealth(userId: string): Promise<import('../client/types').SessionHealthResult>;
 
   // ============================================================================
+  // ============================================================================
+  // GROUP ADMINISTRATION (Join-request moderation)
+  // ============================================================================
+
+  /**
+   * Approve a member waiting for administrator approval to join a group.
+   * The accepted encrypted group change is submitted through the managed
+   * group protocol and updates the local verified group state.
+   *
+   * @param groupId - Managed group identifier
+   * @param editorAci - 16-byte ACI of the acting group administrator
+   * @param targetAci - 16-byte ACI of the requesting member
+   */
+  approveRequestingMember(
+    groupId: GroupId,
+    editorAci: Uint8Array,
+    targetAci: Uint8Array
+  ): Promise<void>;
+
+  /**
+   * Reject a member waiting for administrator approval to join a group.
+   * This public operation is administrator-only.
+   *
+   * @param groupId - Managed group identifier
+   * @param editorAci - 16-byte ACI of the acting group administrator
+   * @param targetAci - 16-byte ACI of the requesting member
+   */
+  rejectRequestingMember(
+    groupId: GroupId,
+    editorAci: Uint8Array,
+    targetAci: Uint8Array
+  ): Promise<void>;
+
   // GROUP MESSAGING (Sender Keys)
   // ============================================================================
 
