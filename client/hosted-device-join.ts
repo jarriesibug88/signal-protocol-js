@@ -95,7 +95,7 @@ export interface HostedSignalProtocolRelayJoinOptions
    */
   readonly adapters: Omit<
     SignalProtocolClientCompositionOptions["adapters"],
-    "relay" | "signalProtocolRelay" | "remoteObjectStore"
+    "relay" | "signalProtocolRelay"
   >;
   readonly hosted: {
     /** The public environment-scoped Signal Protocol Relay connection URL. */
@@ -566,7 +566,7 @@ export async function joinHostedSignalProtocolRelayAccount(
       adapters,
       clientOptions,
       hosted.sealedSenderAccessMode,
-      result.remoteObjectStore,
+      adapters.remoteObjectStore ?? result.remoteObjectStore,
       result.transport,
       hosted.profileKeys,
       createHostedClientWithFirstSync(hosted.onFirstSync),
