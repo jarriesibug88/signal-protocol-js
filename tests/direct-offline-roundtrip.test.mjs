@@ -10,7 +10,8 @@ class InMemoryRelay {
     this.prekeys = new Map();
     this.subscribers = new Map();
     this.mailboxes = new Map();
-    this.relayConnectionState = 'connected';
+    this.relayConnectionState = 'stopped';
+    this.connectionListeners = new Set();
   }
 
   key(userId, deviceId) {
@@ -181,15 +182,22 @@ class InMemoryRelay {
     };
   }
 
+  setConnectionState(state) {
+    this.relayConnectionState = state;
+    for (const listener of this.connectionListeners) listener(state);
+  }
+
   subscribe(userId, deviceId, onEnvelope) {
     const key = this.key(userId, deviceId);
     this.subscribers.set(key, onEnvelope);
+    this.setConnectionState('connected');
     const mailbox = this.mailboxes.get(key) || [];
     void (async () => {
       for (const envelope of [...mailbox]) await onEnvelope(envelope);
     })();
     return () => {
       if (this.subscribers.get(key) === onEnvelope) this.subscribers.delete(key);
+      if (this.subscribers.size === 0) this.setConnectionState('stopped');
     };
   }
 
@@ -199,8 +207,9 @@ class InMemoryRelay {
     }
   }
 
-  subscribeRelayConnectionState() {
-    return () => {};
+  subscribeRelayConnectionState(listener) {
+    this.connectionListeners.add(listener);
+    return () => this.connectionListeners.delete(listener);
   }
 
   async removeDevice(userId, deviceId) {
